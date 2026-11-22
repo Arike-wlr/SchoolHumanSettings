@@ -172,7 +172,16 @@
      而 .modal-overlay 的父容器一旦 display:none 会连弹窗一起吃掉
      （.modal-overlay 自身是 position:fixed 也救不回来），表现为"点了没反应"。
      历史上它曾被放在 #view-relations 内部，导致首页点按钮弹不出确认框。 -->
-<div class="modal-overlay" id="exportAllOverlay"><div class="modal" style="max-width:400px;"><div class="modal-body" style="text-align:center;padding:24px 16px;"><p style="font-size:1.05rem;font-weight:600;margin-bottom:10px;">导出全部数据</p><p style="color:var(--text-light);font-size:.88rem;line-height:1.65;">将把 角色、世界观、关系 汇总导出为一个 JSON 文件。是否继续？</p></div><div class="modal-footer"><button class="btn-modal cancel" onclick="closeExportAllConfirm()">取消</button><button class="btn-modal primary" onclick="confirmExportAll()">确定导出</button></div></div></div>
+<div class="modal-overlay" id="exportAllOverlay"><div class="modal" style="max-width:400px;"><div class="modal-body" style="padding:24px 16px 20px;"><p class="ea-title">导出数据</p><p class="ea-desc">选择要导出的内容，将汇总为一个 JSON 文件。</p>
+      <!-- 世界观与人物背景同属 world_buildings，按 main_category 拆分（见 app.js EXPORT_ALL_PARTS） -->
+      <div class="ea-list">
+        <label class="ea-item"><input type="checkbox" data-key="角色" checked><span class="ea-name">角色</span><span class="ea-count" data-count="角色">—</span></label>
+        <label class="ea-item"><input type="checkbox" data-key="世界观" checked><span class="ea-name">世界观</span><span class="ea-count" data-count="世界观">—</span></label>
+        <label class="ea-item"><input type="checkbox" data-key="人物背景" checked><span class="ea-name">人物背景</span><span class="ea-count" data-count="人物背景">—</span></label>
+        <label class="ea-item"><input type="checkbox" data-key="关系" checked><span class="ea-name">关系网</span><span class="ea-count" data-count="关系">—</span></label>
+      </div>
+      <div class="ea-quick"><button type="button" class="ea-link" onclick="exportAllSelectAll(true)">全选</button><button type="button" class="ea-link" onclick="exportAllSelectAll(false)">全不选</button></div>
+    </div><div class="modal-footer"><button class="btn-modal cancel" onclick="closeExportAllConfirm()">取消</button><button class="btn-modal primary" id="exportAllConfirmBtn" onclick="confirmExportAll()">确定导出</button></div></div></div>
 
 <!-- 全量字数排行（统计页「设定最厚 / 最长的世界观条目」点「查看全部」）。
      必须放全局层：.modal-overlay 一旦塞进某个 .view 内，父容器 display:none 会连它一起隐藏。 -->

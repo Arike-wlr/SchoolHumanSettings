@@ -251,12 +251,104 @@ function mapRelExport(r) {
   return { 角色A: r.from_name || '', 角色B: r.to_name || '', 关系类型: r.relation_type || '', 关系描述: r.description || '' };
 }
 
-// 全局导出：角色 + 世界观 + 关系 汇总到一个 JSON 文件（各分区内容与单独导出完全一致）
-// 点击「导出全部」先弹确认框，用户点「确定导出」才真正下载（与桌面端一致）
+// ============================================================
+// 导出全部：可选区块（角色 / 世界观 / 人物背景 / 关系网）
+// ⚠️ 世界观与人物背景同属 world_buildings，按 main_category 拆分：
+//      '意识体世界设定' → 世界观
+//      '人物背景故事'   → 人物背景
+//    用 !== '人物背景故事' 判断世界观，将来新增其他大类会自动归入世界观。
+// ============================================================
+var EXPORT_ALL_PARTS = [
+  { key: '角色',     label: '角色',   from: 'chars' },
+  { key: '世界观',   label: '世界观', from: 'worlds', isWorld: true },
+  { key: '人物背景', label: '人物背景', from: 'worlds', isBgp: true },
+  { key: '关系',     label: '关系网', from: 'rels' }
+];
+var _exportAllCache = null;
+
+function _exportAllIsBgp(w) { return (w.main_category || '') === '人物背景故事'; }
+
+function _exportAllItems(part, d) {
+  if (part.from === 'chars') return d.chars || [];
+  if (part.from === 'rels') return d.rels || [];
+  var ws = d.worlds || [];
+  return part.isBgp ? ws.filter(_exportAllIsBgp)
+                    : ws.filter(function (w) { return !_exportAllIsBgp(w); });
+}
+
+// 失败返回 null（区别于「确实是 0 条」），条数显示「—」而不是「0 条」
+function _exportAllFetch() {
+  function safe(u) {
+    return fetch(u)
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .catch(function () { return null; });
+  }
+  return Promise.all([
+    safe('/api/characters'),
+    safe('/api/world-buildings'),
+    safe('/api/relations')
+  ]).then(function (a) {
+    _exportAllCache = {
+      chars: a[0] || [],
+      worlds: a[1] || [],
+      rels: a[2] || [],
+      failed: { chars: a[0] === null, worlds: a[1] === null, rels: a[2] === null }
+    };
+    return _exportAllCache;
+  });
+}
+
+function _exportAllFindPart(key) {
+  for (var i = 0; i < EXPORT_ALL_PARTS.length; i++) {
+    if (EXPORT_ALL_PARTS[i].key === key) return EXPORT_ALL_PARTS[i];
+  }
+  return null;
+}
+
+function _exportAllBoxes() {
+  var ov = document.getElementById('exportAllOverlay');
+  return ov ? ov.querySelectorAll('.ea-item input[type="checkbox"]') : [];
+}
+
+// 一个都不选时禁用「确定导出」
+function _syncExportAllConfirm() {
+  var boxes = _exportAllBoxes();
+  var any = false;
+  for (var i = 0; i < boxes.length; i++) { if (boxes[i].checked) { any = true; break; } }
+  var btn = document.getElementById('exportAllConfirmBtn');
+  if (btn) btn.disabled = !any;
+}
+
+function exportAllSelectAll(v) {
+  var boxes = _exportAllBoxes();
+  for (var i = 0; i < boxes.length; i++) boxes[i].checked = !!v;
+  _syncExportAllConfirm();
+}
+window.exportAllSelectAll = exportAllSelectAll;
+
+// 全局导出：按勾选的区块汇总到一个 JSON 文件（各分区内容与单独导出完全一致）
+// 点击「导出全部」先弹选择框，用户点「确定导出」才真正下载（与桌面端一致）
 function openExportAllConfirm() {
   if (!AppNavigation.isInternal()) return AppNavigation.enter('exportAllOverlay', openExportAllConfirm);
   var ov = document.getElementById('exportAllOverlay');
-  if (ov) ov.classList.add('active');
+  if (!ov) return;
+  // 每次打开都重置为全选，条数先占位
+  var boxes = ov.querySelectorAll('.ea-item input[type="checkbox"]');
+  for (var i = 0; i < boxes.length; i++) boxes[i].checked = true;
+  var counts = ov.querySelectorAll('[data-count]');
+  for (var j = 0; j < counts.length; j++) counts[j].textContent = '—';
+  _syncExportAllConfirm();
+  ov.classList.add('active');
+  // 取一次数据填条数（导出时复用这份缓存）；读取失败显示「—」
+  _exportAllFetch().then(function (d) {
+    var els = ov.querySelectorAll('[data-count]');
+    for (var k = 0; k < els.length; k++) {
+      var key = els[k].getAttribute('data-count');
+      var part = _exportAllFindPart(key);
+      if (!part) continue;
+      els[k].textContent = d.failed[part.from] ? '—' : (_exportAllItems(part, d).length + ' 条');
+    }
+  });
 }
 function closeExportAllConfirm() {
   if (!AppNavigation.isInternal()) return AppNavigation.close('exportAllOverlay');
@@ -264,36 +356,62 @@ function closeExportAllConfirm() {
   if (ov) ov.classList.remove('active');
 }
 function confirmExportAll() {
+  var boxes = _exportAllBoxes();
+  var keys = [];
+  for (var i = 0; i < boxes.length; i++) {
+    if (boxes[i].checked) keys.push(boxes[i].getAttribute('data-key'));
+  }
+  if (!keys.length) return;
   closeExportAllConfirm();
-  exportAllData();
+  exportAllData(keys);
 }
 AppNavigation.register('exportAllOverlay', { dispose: closeExportAllConfirm });
 window.openExportAllConfirm = openExportAllConfirm;
 window.closeExportAllConfirm = closeExportAllConfirm;
 window.confirmExportAll = confirmExportAll;
 
-// 点遮罩空白处 = 取消（Esc 由全局 keydown 处理）
+// 点遮罩空白处 = 取消（Esc 由全局 keydown 处理）；顺带绑勾选状态同步
 (function () {
   var ov = document.getElementById('exportAllOverlay');
-  if (ov) ov.addEventListener('click', function (e) { if (e.target === ov) closeExportAllConfirm(); });
+  if (!ov) return;
+  ov.addEventListener('click', function (e) { if (e.target === ov) closeExportAllConfirm(); });
+  var boxes = ov.querySelectorAll('.ea-item input[type="checkbox"]');
+  for (var i = 0; i < boxes.length; i++) boxes[i].addEventListener('change', _syncExportAllConfirm);
 })();
 
-// 兼容旧调用名：现在走确认框（index.html 的按钮 onclick 也已改为 openExportAllConfirm）
-function exportAllData() {
-  Promise.all([
-    fetch('/api/characters').then(function(r) { return r.json(); }),
-    fetch('/api/world-buildings').then(function(r) { return r.json(); }),
-    fetch('/api/relations').then(function(r) { return r.json(); })
-  ]).then(function(arr) {
-    var chars = arr[0] || [], worlds = arr[1] || [], rels = arr[2] || [];
-    var out = {
-      角色: chars.map(mapCharExport),
-      世界观: worlds.map(mapWorldExport),
-      关系: rels.map(mapRelExport)
-    };
-    var fn = '高校拟人OC_全量导出_' + new Date().toISOString().slice(0, 10) + '.json';
-    saveExportFile(JSON.stringify(out, null, 2), fn, '已导出全部数据（' + chars.length + ' 角色 / ' + worlds.length + ' 世界观 / ' + rels.length + ' 关系）');
-  }).catch(function() { showToast('导出失败', 'error'); });
+// 兼容旧调用名：无参时默认导出全部四个区块
+function exportAllData(keys) {
+  if (!keys || !keys.length) {
+    keys = EXPORT_ALL_PARTS.map(function (p) { return p.key; });
+  }
+  var p = _exportAllCache ? Promise.resolve(_exportAllCache) : _exportAllFetch();
+  p.then(function (d) {
+    var out = {};
+    var summary = [];
+    var skipped = [];
+    keys.forEach(function (key) {
+      var part = _exportAllFindPart(key);
+      if (!part) return;
+      // 该项数据源读取失败：不写空数组，避免导出文件里出现「看起来是空分组」的键
+      if (d.failed[part.from]) { skipped.push(part.label); return; }
+      var list = _exportAllItems(part, d);
+      if (part.from === 'chars') out[key] = list.map(mapCharExport);
+      else if (part.from === 'worlds') out[key] = list.map(mapWorldExport);
+      else out[key] = list.map(mapRelExport);
+      summary.push(part.label + ' ' + list.length);
+    });
+
+    if (!summary.length) {
+      showToast('导出失败：数据读取异常，请重试', 'error');
+      return;
+    }
+
+    var all = keys.length === EXPORT_ALL_PARTS.length;
+    var fn = '高校拟人OC_' + (all ? '全量导出_' : '导出_') + new Date().toISOString().slice(0, 10) + '.json';
+    saveExportFile(JSON.stringify(out, null, 2), fn,
+      '已导出（' + summary.join(' / ') + '）' +
+      (skipped.length ? '，' + skipped.join('、') + ' 读取失败已跳过' : ''));
+  }).catch(function () { showToast('导出失败', 'error'); });
 }
 /* ============================================================
    视图间共享的内存数据（不再向 sessionStorage 序列化记录）

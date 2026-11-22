@@ -83,6 +83,26 @@ body.home-active { background: linear-gradient(180deg, #3d2b1f 0%, #5a3e2b 40%, 
 .btn-modal.primary { background: var(--accent); color: #fff; }
 .btn-modal.cancel { background: var(--accent-pale); color: var(--text); }
 .btn-modal.danger { background: var(--danger); color: #fff; }
+.btn-modal.primary:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ====== 导出全部：多选列表 ====== */
+.ea-title { font-size: 1.05rem; font-weight: 600; margin: 0 0 8px; text-align: center; }
+.ea-desc { color: var(--text-light); font-size: .84rem; line-height: 1.6; text-align: center; margin: 0 0 4px; }
+.ea-list { margin: 12px 0 2px; }
+.ea-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px; border-radius: var(--radius); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; user-select: none;
+}
+.ea-item:active { background: var(--accent-pale); }
+.ea-item input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
+.ea-item .ea-name { flex: 1; font-size: .92rem; color: var(--text); }
+.ea-item .ea-count { font-size: .78rem; color: var(--text-light); font-variant-numeric: tabular-nums; }
+.ea-quick { display: flex; gap: 18px; justify-content: center; margin-top: 8px; }
+.ea-link {
+  background: none; border: none; padding: 4px 0; margin: 0;
+  font: inherit; font-size: .84rem; color: var(--accent); cursor: pointer;
+}
 
 /* ====== 表单 ====== */
 .form-group { margin-bottom: 14px; }
